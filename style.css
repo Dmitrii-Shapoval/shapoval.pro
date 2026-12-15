@@ -170,6 +170,20 @@ h1, h2, h3, p { margin: 0; }
     border-radius: 8px;
 }
 
+/* Text for screen readers only */
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* Font Awesome glyphs are filled shapes */
 .icon {
     width: 20px;
@@ -352,7 +366,6 @@ h1, h2, h3, p { margin: 0; }
     background: radial-gradient(circle closest-side, var(--halo), transparent);
     transform: translate(-50%, -50%);
     animation: halo 7s ease-in-out infinite alternate;
-    will-change: transform, opacity;
 }
 @keyframes halo {
     from { opacity: .6; transform: translate(-50%, -50%) scale(.94); }
@@ -373,7 +386,6 @@ h1, h2, h3, p { margin: 0; }
     mask-image: radial-gradient(ellipse 46% 100% at 50% 0, #000 8%, transparent 78%);
     transform-origin: 50% 0;
     animation: moveBackground 16s ease-in-out infinite alternate;
-    will-change: transform;
 }
 @keyframes moveBackground {
     from { transform: rotate(-3deg) scaleX(.94); }
@@ -431,7 +443,6 @@ h1, h2, h3, p { margin: 0; }
     background-size: 64px 64px;
     background-position: center top;
     animation: floor 3.6s linear infinite;
-    will-change: transform;
 }
 @keyframes floor { to { transform: translate3d(0, 64px, 0); } }
 
@@ -471,7 +482,6 @@ h1, h2, h3, p { margin: 0; }
     inset: -60%;
     background: conic-gradient(from 0deg, var(--accent), transparent 25%, var(--accent-2) 50%, transparent 75%, var(--accent));
     animation: spin 9s linear infinite;
-    will-change: transform;
 }
 
 .portrait picture { display: block; }
@@ -557,6 +567,7 @@ h1, h2, h3, p { margin: 0; }
     font-family: var(--font-mono);
     font-size: 12.5px;
     color: var(--text-muted);
+    text-wrap: balance; /* two even lines on phones instead of a lone 'site.' */
 }
 .greeting__prompt {
     color: var(--accent);
@@ -595,8 +606,8 @@ h1, h2, h3, p { margin: 0; }
     color: var(--accent);
 }
 /* Decorative code brackets come from CSS, so the indexed <h2> text stays plain text. */
-.subtitle::before { content: "<"; color: var(--text-muted); }
-.subtitle::after { content: " />"; color: var(--text-muted); }
+.subtitle::before { content: "<"; content: "<" / ""; color: var(--text-muted); }
+.subtitle::after { content: " />"; content: " />" / ""; color: var(--text-muted); }
 
 /* Experience and main stack — what a recruiter looks for first */
 .stack {
@@ -735,10 +746,20 @@ h1, h2, h3, p { margin: 0; }
     color: var(--text);
     white-space: nowrap;
     opacity: 0;
-    transform: translate(-50%, 6px) scale(.96);
+    --tip-x: -50%;
+    transform: translate(var(--tip-x), 6px) scale(.96);
     transform-origin: 50% 100%;
     pointer-events: none;
     transition: opacity .2s ease, transform .3s var(--ease-spring);
+}
+/* Bridges the gap above the tile, so the pointer can move onto a shown tip without losing it */
+.tile__tip::before {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 14px;
 }
 .tile__tip::after {
     content: "";
@@ -764,11 +785,23 @@ h1, h2, h3, p { margin: 0; }
 .tile.is-copied .tile__tip-hint { color: var(--accent); }
 
 @media (hover: hover) {
-    .tile:hover .tile__tip { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .tile:hover .tile__tip { opacity: 1; transform: translate(var(--tip-x), 0) scale(1); pointer-events: auto; }
 }
-.tile:focus-visible .tile__tip { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.tile:focus-visible .tile__tip { opacity: 1; transform: translate(var(--tip-x), 0) scale(1); }
+/* Esc hides the tip until the pointer leaves the tile or the focus moves on (script.js) */
+.tile.tip-off .tile__tip { opacity: 0; transform: translate(var(--tip-x), 6px) scale(.96); pointer-events: none; }
 @media (hover: none) {
     .tile__tip { display: none; }
+}
+/* Narrow windows (a zoomed-in desktop browser): the outer tips open inwards instead of past the screen edge.
+   In the landscape layout (below) the tiles start next to the photo, so only the last one can reach the edge. */
+@media (max-width: 479px) {
+    .contacts__list > li:first-child .tile__tip { left: 0; --tip-x: 0%; transform-origin: 0 100%; }
+    .contacts__list > li:first-child .tile__tip::after { left: calc(var(--tile) / 2); }
+}
+@media (max-width: 479px), (orientation: landscape) and (max-height: 500px) and (min-width: 560px) and (max-width: 859.98px) {
+    .contacts__list > li:last-child .tile__tip { left: auto; right: 0; --tip-x: 0%; transform-origin: 100% 100%; }
+    .contacts__list > li:last-child .tile__tip::after { left: auto; right: calc(var(--tile) / 2); transform: translateX(50%) rotate(45deg); }
 }
 
 /* ---------- Secondary actions ---------- */
@@ -821,7 +854,10 @@ h1, h2, h3, p { margin: 0; }
     font-size: 13px;
     font-weight: 400;
     color: var(--text-muted);
+    /* The floor light sits right behind this line: a halo in the page colour keeps it readable (WCAG AA) */
+    text-shadow: 0 0 1px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg);
 }
+:root[data-theme="dark"] .footer__copyright { color: #909fb8; }
 
 /* Version switch: 2026 ⇄ 2020 (mirrored on the legacy pages) */
 .version {
@@ -869,6 +905,7 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
     display: inline-flex;
     align-items: center;
     gap: 10px;
+    width: max-content; /* shrink-to-fit at left: 50% only got half the screen: two lines on every phone */
     max-width: calc(100vw - 32px);
     padding: 10px 12px 10px 16px;
     border: 1px solid var(--border-strong);
@@ -896,6 +933,15 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
 }
 .toast__action:hover { background: var(--accent); color: #fff; }
 .toast__action[hidden] { display: none; }
+[data-toast-text] { min-width: 0; overflow-wrap: anywhere; }
+/* 280 px screens (folded phones): a tighter toast keeps the address on one line */
+@media (max-width: 299px) {
+    .toast { gap: 6px; padding: 8px 8px 8px 10px; }
+    .toast__action { padding: 5px 10px; }
+}
+/* Once faded, the action is neither an invisible Tab stop nor a link for screen readers */
+.toast__action { visibility: hidden; transition: visibility 0s linear .3s; }
+.toast.is-visible .toast__action { visibility: visible; transition-delay: 0s; }
 
 /* ---------- Welcome intro (once per session, see the inline script in <head>) ---------- */
 .intro { display: none; }
@@ -929,6 +975,7 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
 }
 :root[data-intro] .intro::after {
     content: "Welcome to my business card site.";
+    text-wrap: balance;
     font-family: var(--font-mono);
     font-size: clamp(.95rem, 3.4vw, 1.35rem);
     color: var(--text-muted);
@@ -956,6 +1003,9 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
 .stage { animation: fade-in 1.6s ease both .2s; }
 :root[data-intro="play"] .stage { animation-delay: 1.1s; }
 @keyframes fade-in { from { opacity: 0; } }
+/* Closing backdrops need their own keyframes: fade-in with `reverse` does not restart the animation that
+   already finished on open, so the dimmed, blurred backdrop vanished in one frame (a flash on every close). */
+@keyframes fade-out { to { opacity: 0; } }
 
 /* ---------- Photo lightbox ---------- */
 .lightbox {
@@ -976,7 +1026,7 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
     backdrop-filter: blur(10px);
 }
 .lightbox[open]::backdrop { animation: fade-in .4s ease; }
-.lightbox.is-closing::backdrop { animation: fade-in .3s ease reverse forwards; }
+.lightbox.is-closing::backdrop { animation: fade-out .3s ease forwards; }
 .lightbox__frame { display: grid; place-items: center; }
 .lightbox__img {
     display: block;
@@ -1000,15 +1050,29 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
 .lightbox__close { transition: opacity .25s ease, border-color var(--dur) ease, color var(--dur) ease; }
 
 html:has(dialog[open]) { overflow: hidden; }
+/* A classic scrollbar, hidden by the rule above, left its width to the page: it reflowed wider and shorter under
+   the modal (shifted sideways, and near its end lost the scroll position). script.js measures the scrollbar before
+   a modal opens; padding keeps its place meanwhile. Screen only: printing lays the page out anew. */
+@media screen {
+    html:has(dialog[open]) { padding-inline-end: var(--scrollbar-gap, 0px); }
+}
+/* While a dialog covers the page, freeze the endless background animations behind it. Otherwise the
+   browser re-blurs a changing picture under the dialog's backdrop on every frame: the heaviest GPU work
+   on the site, and a likely source of the flicker seen on some Macs. Through the blur the frozen frame
+   looks the same. */
+html:has(dialog[open]) :is(.stage__halo, .stage__fan, .stage__grid, .greeting__prompt),
+html:has(dialog[open]) .sky::after,
+html:has(dialog[open]) .portrait__ring::before { animation-play-state: paused; }
 
 /* ==========================================================================
    Resume viewer (viewer.js) — shared by the dialog and the /cv page
    ========================================================================== */
 .cv {
-    --cv-top: #010508;
-    --cv-mid: #0c2746;
-    --cv-bottom: #1a4f8c;
-    --cv-glow: rgba(39, 116, 199, .45);
+    /* The colours viewer.js samples from the current cv.pdf, so the backdrop doesn't shift when it does */
+    --cv-top: rgb(0 0 0);
+    --cv-mid: rgb(9 28 47);
+    --cv-bottom: rgb(18 54 92);
+    --cv-glow: rgb(22 66 112 / .5);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -1026,8 +1090,6 @@ html:has(dialog[open]) { overflow: hidden; }
     padding: 10px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-strong);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
 }
 
 /* Loading bar — the 2020 viewer had one too */
@@ -1087,8 +1149,13 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .cv__btn .icon { width: 15px; height: 15px; }
 .cv__btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.cv__btn:active { transform: scale(.94); }
+/* .is-pressed: Firefox skips :active when mousedown is prevented (viewer.js keeps the focus on the pages) */
+.cv__btn:active,
+.cv__btn.is-pressed { transform: scale(.94); }
 .cv__btn:disabled { opacity: .4; pointer-events: none; }
+/* aria-disabled Prev/Next keep the keyboard focus (viewer.js): dim the icon only, so the ring stays visible */
+.cv__btn[aria-disabled="true"] { pointer-events: none; }
+.cv__btn[aria-disabled="true"] .icon { opacity: .4; }
 .cv__btn--accent {
     border-color: transparent;
     background: var(--accent-btn);
@@ -1122,9 +1189,17 @@ html:has(dialog[open]) { overflow: hidden; }
         linear-gradient(180deg, var(--cv-top) 0%, var(--cv-mid) 60%, var(--cv-bottom) 100%);
     color: #c9d6ea;
     outline: none;
+    border-radius: 0; /* edge to edge: not the global :focus-visible 8 px, which showed light wedges at the corners */
     scrollbar-width: thin;
     scrollbar-color: #2f80d8 transparent;
+    /* The page width is fitted once: a scrollbar that appears afterwards must not change it */
+    scrollbar-gutter: stable;
 }
+/* Pinch zooms the resume (viewer.js), not the whole page; the native viewer of the fallback keeps its own */
+.cv:not(.is-fallback) .cv__stage { touch-action: pan-x pan-y; }
+/* For keyboard users only (viewer.js sets data-kbd on a key press, clears it on a click or tap).
+   The stage is dark in both themes, so the ring is a fixed light blue. */
+.cv__stage[data-kbd]:focus { outline: 2px solid #5ec4ff; outline-offset: -2px; }
 .cv__stage::-webkit-scrollbar { width: 10px; height: 10px; }
 .cv__stage::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
@@ -1151,15 +1226,21 @@ html:has(dialog[open]) { overflow: hidden; }
     overflow: hidden;
     /* The stage is dark in both themes (it follows the document), so one shadow fits */
     box-shadow: 0 26px 70px -24px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .06);
-    animation: page-in .6s var(--ease-out) both;
+    opacity: 0; /* until viewer.js has drawn it: no blank white sheets while loading */
+}
+.cv__page.is-rendered {
+    opacity: 1;
+    animation: page-in .6s var(--ease-out) backwards;
 }
 @keyframes page-in {
     from { opacity: 0; transform: scale(.97); }
 }
 
 .cv__canvas {
-    width: 100%;
-    height: 100%;
+    /* The page's own pixel size, not 100 %: Safari before 26 may leave stale tiles of a %-sized canvas
+       after a zoom (WebKit bug 267986) */
+    width: inherit;
+    height: inherit;
     max-width: none;
 }
 
@@ -1177,6 +1258,8 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 /* The 2020 link hover: an inner Dodgerblue glow */
 .cv__links a:hover { box-shadow: inset 0 -3px 9px -1px #1e90ff; }
+/* Navy with a white edge: visible on the white page and on its dark-blue bands, in both themes */
+.cv__links a:focus-visible { outline: 2px solid #0a3a78; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 
 .cv__status {
     position: absolute;
@@ -1200,10 +1283,13 @@ html:has(dialog[open]) { overflow: hidden; }
     animation: spin .8s linear infinite;
 }
 
+/* The native viewer scrolls itself: no reserved (and always empty) scrollbar gutter beside it */
+.cv.is-fallback .cv__stage { display: flex; flex-direction: column; scrollbar-gutter: auto; }
 .cv__frame {
     display: block;
+    flex: 1;
     width: 100%;
-    height: calc(100% - 44px);
+    min-height: 0;
     border: 0;
     background: #fff;
 }
@@ -1214,6 +1300,9 @@ html:has(dialog[open]) { overflow: hidden; }
     color: var(--text-muted);
 }
 .cv__fallback-note a { color: var(--accent); text-decoration: underline; }
+/* Inside the stage, which is dark in both themes */
+.cv__stage .cv__fallback-note { color: #c9d6ea; }
+.cv__stage .cv__fallback-note a { color: #5ec4ff; }
 
 /* pdf.js text layer (subset of pdf_viewer.css): selectable text, native Ctrl/⌘+F search */
 .textLayer {
@@ -1271,7 +1360,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .cv-dialog[open] { animation: dialog-in .45s var(--ease-out); }
 .cv-dialog[open]::backdrop { animation: fade-in .35s ease; }
 .cv-dialog.is-closing { animation: dialog-out .25s ease forwards; }
-.cv-dialog.is-closing::backdrop { animation: fade-in .25s ease reverse forwards; }
+.cv-dialog.is-closing::backdrop { animation: fade-out .25s ease forwards; }
 
 @keyframes dialog-in {
     from { opacity: 0; transform: translate3d(0, 24px, 0) scale(.98); }
@@ -1284,7 +1373,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .cv:fullscreen { width: 100%; height: 100%; }
 
 /* ---------- /cv page ---------- */
-.cv-page-body { height: 100vh; height: 100dvh; overflow: hidden; }
+.cv-page-body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 .cv-page-header {
     display: flex;
     align-items: center;
@@ -1328,18 +1417,55 @@ html:has(dialog[open]) { overflow: hidden; }
     .greeting { font-size: 11.5px; }
     .tile__label { font-size: 9.5px; letter-spacing: 0; }
 }
+/* Below 300 px (a folded phone, a desktop window zoomed to 400 %) five 50 px tiles no longer fit between the
+   gutters, least of all beside a classic scrollbar: the row spilled past both edges and cut the outer tiles and
+   their tips. Smaller tiles, and the second and fourth tips open inwards too. */
+@media (max-width: 299px) {
+    :root { --tile: 46px; }
+    .contacts__list { gap: 5px; }
+    .contacts__list > li:nth-child(2) .tile__tip { left: 0; --tip-x: 0%; transform-origin: 0 100%; }
+    .contacts__list > li:nth-child(2) .tile__tip::after { left: calc(var(--tile) / 2); }
+    .contacts__list > li:nth-child(4) .tile__tip { left: auto; right: 0; --tip-x: 0%; transform-origin: 100% 100%; }
+    .contacts__list > li:nth-child(4) .tile__tip::after { left: auto; right: calc(var(--tile) / 2); transform: translateX(50%) rotate(45deg); }
+}
 
 @media (max-width: 559px) {
     .greeting { border-radius: 14px; text-align: left; }
 }
 
-/* Stacked layout: the floor sits behind the text, so the light is toned down for contrast. */
-@media (max-width: 859px) {
+/* Stacked layout: the floor sits behind the text, so the light is toned down for contrast. Written as the
+   exact opposite of the (min-width: 860px) layout, so a fractional width at browser zoom gets one of them. */
+@media not all and (min-width: 860px) {
     :root[data-theme="dark"],
     :root:not([data-theme]) { --fan: rgba(41, 122, 207, .42); }
     .stage__floor { opacity: .6; }
+    /* Small text over the floor light: a halo, a deeper blue in the light theme, and a solid greeting pill */
+    .subtitle { text-shadow: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
+    :root[data-theme="light"] .subtitle { color: var(--accent-btn-hover); }
+    /* Browsers without color-mix() (Safari < 16.2) would drop the whole background: they keep the tint */
+    @supports (color: color-mix(in srgb, red, red)) {
+        .greeting { background: linear-gradient(var(--accent-soft), var(--accent-soft)), color-mix(in srgb, var(--bg) 72%, transparent); }
+    }
+}
+/* The resume dialog fills the window below 860 px, so its backdrop blur would never be seen. Written as the
+   exact opposite of the (min-width: 860px) layout, so a fractional width at browser zoom gets one of them. */
+@media not all and (min-width: 860px) {
+    .cv-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
+@media (max-width: 359px) {
+    .cv__pages { display: none; }
+}
+
+/* Touch screens, touch laptops included (their main pointer is fine): about 44 px hit areas around the
+   small controls; the look and the layout stay the same. The insets count from inside the 1 px borders;
+   the side ones leave part of every 6 px gap free, so neighbouring targets never overlap. */
+@media (any-pointer: coarse) {
+    .cv__btn, .chip, .back-btn, .version__item { position: relative; }
+    .cv__btn::after, .chip::after, .back-btn::after { content: ""; position: absolute; inset: -4px -3px; }
+    .version__item::after { content: ""; position: absolute; inset: -7px -1px; }
+    .icon-btn::after { content: ""; position: absolute; inset: -2px; }
+}
 @media (min-width: 480px) {
     .cv__btn--page { display: inline-flex; }
 }
@@ -1352,10 +1478,38 @@ html:has(dialog[open]) { overflow: hidden; }
     .cv-page-header .brand__name { display: inline; }
 }
 
+@media (min-width: 600px) {
+    .cv__btn--wide { display: inline-flex; }
+}
+
 @media (min-width: 768px) {
     .cv__title { display: inline-flex; }
     .cv__btn-label { display: inline; }
-    .cv__btn--wide { display: inline-flex; }
+}
+
+/* Landscape phones and desktop windows at 200 % zoom: the stacked layout showed only the top of the photo
+   on the first screen. Photo and text go side by side, as on desktop. After the min-width blocks above, so
+   its smaller tiles win over theirs. 859.98: a fractional width at browser zoom (859.2) still matches. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) and (max-width: 859.98px) {
+    :root { --portrait-w: min(30vw, calc((100vh - 96px) / 1.42)); --tile: 52px; }
+    .hero {
+        grid-template-columns: auto minmax(0, max-content);
+        justify-content: center;
+        align-items: center;
+        column-gap: 32px;
+        text-align: left;
+    }
+    .hero__content { align-items: flex-start; }
+    .contacts__list, .stack, .actions { justify-content: flex-start; }
+    .contacts__list { gap: 12px; }
+    .contacts { margin-top: 20px; }
+    .title { font-size: clamp(2rem, 5.4vw, 2.8rem); }
+    .greeting { border-radius: 14px; text-align: left; }
+}
+@supports (height: 1svh) {
+    @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) and (max-width: 859.98px) {
+        :root { --portrait-w: min(30vw, calc((100svh - 96px) / 1.42)); }
+    }
 }
 
 @media (min-width: 860px) {
@@ -1374,7 +1528,7 @@ html:has(dialog[open]) { overflow: hidden; }
     .contacts__list { justify-content: flex-start; gap: 18px; }
     .stack { justify-content: flex-start; }
     .actions { justify-content: flex-start; }
-    .title { font-size: clamp(3rem, 5.6vw, 5.4rem); }
+    .title { font-size: clamp(3rem, 5.6vw, 5rem); } /* 5rem: the name stays on one line in the 640 px column */
     .subtitle { font-size: 1.35rem; }
 
     /* A glossy stage floor: the portrait is reflected below the horizon */
@@ -1393,41 +1547,69 @@ html:has(dialog[open]) { overflow: hidden; }
 
 /* ---------- Accessibility & performance safeguards ---------- */
 @media (prefers-reduced-motion: reduce) {
+    /* No transitions rather than 0.01 ms ones: even those keep the old value for a frame (and every element
+       gets one, of `all`), while viewer.js reads the new layout at once. It zoomed around the wrong point and
+       refitted to the stage's old height. So nothing may wait for a transitionend. */
     *,
     *::before,
     *::after {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important;
+        transition: none !important;
         scroll-behavior: auto !important;
+    }
+    /* `*` does not match ::backdrop (its fade-in ran 350-400 ms). A rule of its own: in a browser without
+       ::backdrop, an unknown pseudo-element in the list above would drop the whole reset. */
+    ::backdrop {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
     }
 }
 
 /* Older browsers without backdrop-filter: use opaque surfaces instead of glass. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .icon-btn, .chip, .version, .toast, .cv__toolbar { background: var(--surface-strong); }
+    .icon-btn, .chip, .version, .toast { background: var(--surface-strong); }
 }
 
 @media print {
     .sky, .stage, .topbar, .actions, .version, .toast, .intro { display: none; }
     .portrait { box-shadow: none; transform: none; }
+    /* The contrast halos are page-coloured: on paper, without the dark page, they print as dark smudges */
+    .subtitle, .footer__copyright { text-shadow: none; }
 }
 
-/* Resume printing (viewer.js puts page images into .cv-print, then calls window.print()) */
+/* Resume printing: viewer.js puts page images (Print button) or copies of the on-screen pages
+   (Ctrl/⌘ + P, File › Print) into .cv-print */
 .cv-print { display: none; }
 @media print {
+    /* The .cv-printing rules apart from the :has() ones: a selector list with an unknown :has() is dropped
+       whole (Firefox ESR 115, Safari < 15.4), and viewer.js sets the class on both print paths anyway */
     body:has(> .cv-print) > :not(.cv-print) { display: none !important; }
+    .cv-printing body > :not(.cv-print) { display: none !important; }
+    /* the root too: below each page image (after its page break) the root background shows, dark in the dark theme */
+    html:has(> body > .cv-print),
     body:has(> .cv-print) { background: #fff; }
+    .cv-printing,
+    .cv-printing body { background: #fff; }
+    /* With "Background graphics" on, the page margins take the canvas colour: #121212 in the dark scheme */
+    :root.cv-printing { color-scheme: light; }
+    /* The /cv page is a full-height flex column on screen, and an open dialog locks the root's scrolling
+       (:root to outrank html:has(dialog[open])); page breaks need plain block layout */
+    :root.cv-printing,
+    .cv-printing body { height: auto; overflow: visible; }
+    .cv-printing body { display: block; }
     .cv-print { display: block; }
-    .cv-print img {
+    .cv-print :is(img, canvas) {
         display: block;
-        width: auto;
+        /* Full width even for a small on-screen copy (Ctrl/⌘ + P while zoomed out) */
+        width: 100%;
         height: auto;
         max-width: 100%;
         max-height: calc(100vh - 2px); /* one PDF page per sheet on both A4 and Letter */
+        object-fit: contain;
         margin: 0 auto;
         break-after: page;
         page-break-after: always;
     }
-    .cv-print img:last-child { break-after: auto; page-break-after: auto; }
+    .cv-print :is(img, canvas):last-child { break-after: auto; page-break-after: auto; }
 }

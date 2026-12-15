@@ -57,7 +57,19 @@ export function initBackLinks() {
     });
 }
 
+/** ':focus-visible', or ':focus' where it is unknown (Safari < 15.4): matching an unknown selector throws. */
+export const FOCUS_VISIBLE = (() => {
+    try {
+        document.querySelector(':focus-visible');
+        return ':focus-visible';
+    } catch {
+        return ':focus';
+    }
+})();
+
 let toastTimer = 0;
+let watchingToast = false;
+let mouseOnToast = false;
 
 /**
  * Show a short status message at the bottom of the screen.
@@ -77,6 +89,29 @@ export function toast(message, action) {
         }
     }
     el.classList.add('is-visible');
+    // Not while a mouse rests on the toast or the keyboard focus is in it: its action must stay usable.
+    // A mouse only, and a visible (keyboard) focus only: on touch screens :hover and the focus stay on the
+    // last tapped element, so a tapped toast never hid and kept covering the buttons under it.
+    const hide = () => {
+        if (mouseOnToast || el.querySelector(FOCUS_VISIBLE)) toastTimer = setTimeout(hide, 1000);
+        else el.classList.remove('is-visible');
+    };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('is-visible'), action ? 4200 : 2600);
+    toastTimer = setTimeout(hide, action ? 4200 : 2600);
+    if (!watchingToast) {
+        watchingToast = true;
+        // A hovering pointer (mouse, pen) only: a finger tap on a touch laptop neither keeps the toast nor
+        // clears a mouse resting on it.
+        el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') mouseOnToast = true; });
+        el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') mouseOnToast = false; });
+        // Phones: when the keyboard focus lands on a control under the toast, get out of the way.
+        document.addEventListener('focusin', (e) => {
+            if (!el.classList.contains('is-visible') || el.contains(e.target)) return;
+            requestAnimationFrame(() => {
+                const a = e.target.getBoundingClientRect();
+                const t = el.getBoundingClientRect();
+                if (a.bottom > t.top && a.top < t.bottom && a.right > t.left && a.left < t.right) el.classList.remove('is-visible');
+            });
+        });
+    }
 }

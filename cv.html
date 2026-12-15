@@ -6,13 +6,16 @@
     <meta name="description" content="Dmitrii Shapoval -  software developer, web developer, JavaScript developer.   | Resume | Contacts | Business card site | Photo | Social networks">
     <meta name="keywords" content="разработчик програмного обеспечения, веб-разработчик, JavaScript-рaзработчик, Дмитрий Шаповал, фронтенд разработчик, веб программист,
      software developer, web developer, JavaScript developer, Dmitry Shapoval, Dmitri Shapoval, Dmitrii Shapoval, frontend developer">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-    <meta property="og:locale" content="en_EN">
-    <meta property="og:type" content="article">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:type" content="website">
     <meta property="og:title" content="Dmitrii Shapoval | CV">
     <meta property="og:description" content="Dmitrii Shapoval - software developer, web developer, JavaScript developer.   | Resume | Contacts | Business card site | Photo | Social networks">
-    <meta property="og:url" content="shapoval.pro/cv">
-    <meta property="og:image" content="images/DmitriiShapoval-avatar2x(360x456).jpg">
+    <meta property="og:url" content="https://shapoval.pro/cv">
+    <meta property="og:image" content="https://shapoval.pro/images/DmitriiShapoval-avatar.jpg">
+    <meta property="og:image:width" content="832">
+    <meta property="og:image:height" content="1181">
+    <meta property="og:image:alt" content="Portrait of Dmitrii Shapoval">
     <meta property="og:site_name" content="shapoval.pro ➤ business card site">
     <meta name="google" content="notranslate">
     <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png">
@@ -26,6 +29,8 @@
             try { var t = localStorage.getItem('theme'); } catch (e) {}
             if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
             document.documentElement.dataset.theme = t;
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.content = t === 'light' ? '#eef3fa' : '#02050b';
         })();
     </script>
     <link rel="stylesheet" href="style.css">
@@ -44,6 +49,7 @@
 </svg>
 
 <header class="cv-page-header">
+    <h1 class="visually-hidden">Resume — Dmitrii Shapoval</h1>
     <div class="cv-page-header__side">
         <!-- Back: returns to the previous page of the site, or opens the home page (e.g. when coming from Google) -->
         <a class="back-btn" href="./" data-back>
@@ -75,6 +81,7 @@
 
     initTheme();
     initBackLinks();
+    // Focused, so the arrow and Page keys scroll the resume at once; its focus ring appears once a key is pressed.
     createViewer(document.querySelector('[data-cv-mount]'), {
         url: 'cv.pdf',
         fileName: 'Dmitrii_Shapoval_CV.pdf',
