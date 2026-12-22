@@ -1,0 +1,106 @@
+/* The look of the resume: the same for the editor and for the PDF. Letter page, 612 × 792 pt. */
+@font-face { font-family: Inter; src: url(fonts/Inter-Regular.ttf); font-weight: 400; }
+@font-face { font-family: Inter; src: url(fonts/Inter-SemiBold.ttf); font-weight: 600; }
+@font-face { font-family: Mono; src: url(fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
+@font-face { font-family: Mono; src: url(fonts/JetBrainsMono-Bold.ttf); font-weight: 600; }
+@page { size: 612pt 792pt; margin: 0; }
+
+:root {
+  --ink: #0a1528; --text: #26354d; --muted: #5a6b86; --blue: #0b63ce;          /* white column */
+  --side-text: #cfdbee; --side-muted: #9fb3d1; --side-blue: #6bb6ff;          /* dark column */
+  --side: 201.3pt;
+}
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 9pt/13.1pt Inter, sans-serif; color: var(--text); text-rendering: geometricPrecision; /* lines break the same on the screen and in the PDF */ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+a { color: inherit; text-decoration: none; }
+b, h1, h2, h3, h4 { font-weight: 600; }
+p, li { text-wrap: pretty; }
+ul, ol { list-style: none; }
+
+#paper { position: relative; width: 612pt; margin: 0 auto; overflow: hidden; contain: size; }
+#text > header, aside, main { position: absolute; }
+section, main li { position: relative; } /* each is drawn as a whole, so the PDF keeps the text in reading order */
+
+/* ---------- Sheets: one per page, drawn by the editor ---------- */
+.sheet { position: absolute; left: 0; width: 612pt; height: 792pt; background: #fff url(img/page-3-side.jpg) 0 0 / var(--side) 100% no-repeat; }
+.sheet:nth-child(1) { background: url(img/page-1-top.jpg) 0 0 / 612pt 198.2pt no-repeat, url(img/page-1-side.jpg) 0 198.2pt / var(--side) 593.8pt no-repeat #fff; }
+.sheet:nth-child(2n) { background-image: url(img/page-2-side.jpg); }
+.sheet h2 { position: absolute; top: 33pt; }
+.sheet h2.aside { left: 19pt; width: 163.3pt; }
+.sheet h2.main { left: 229.3pt; width: 350.7pt; }
+.foot { position: absolute; left: 229.3pt; width: 350.7pt; font-size: 7.5pt; color: var(--muted); }
+.foot em { display: none; } /* the date, for the old look */
+.foot a { color: var(--blue); font-weight: 600; }
+.foot span { position: absolute; right: 0; font-family: Mono; }
+
+/* ---------- Header ---------- */
+#text > header { left: 0; top: 0; width: 612pt; height: 198pt; color: #fff; }
+.photo { position: absolute; left: 39.75pt; top: 26.25pt; width: 120pt; height: 170.25pt; padding: 1.15pt; border-radius: 15pt;
+  background: linear-gradient(155deg, #7ccaff 0%, #1e90ff 34%, #0c3f80 62%, #1e90ff 88%, #5ec4ff 100%); }
+.photo img { display: block; width: 100%; height: 100%; border-radius: 13.9pt; object-fit: cover; object-position: 50% 22%; }
+.updated { position: absolute; right: 32pt; top: 16.5pt; font: 7.5pt/12pt Mono; color: var(--side-muted); }
+h1 { position: absolute; left: 229.3pt; top: 36pt; font-size: 27pt; line-height: 33pt; white-space: nowrap; }
+.role { position: absolute; left: 229.3pt; top: 70.5pt; font: 12.5pt/16pt Mono; font-variant-ligatures: none; color: #3fa0ff; }
+.role::before { content: "<"; color: #7f93b3; }
+.role::after { content: " />"; color: #7f93b3; }
+.contacts { position: absolute; left: 229.3pt; top: 99.3pt; display: grid; grid: auto-flow 24pt / 158pt auto; font-size: 8.5pt; color: #e7eefb; }
+.contacts li { display: flex; align-items: center; }
+.contacts li::before { width: 18pt; height: 18pt; margin-right: 8pt; border: .6pt solid #1f4d80; border-radius: 5pt; background: linear-gradient(#0d2f59, #071c38); display: grid; place-content: center; line-height: 0; }
+.contacts .phone::before { content: url(img/phone.svg); }
+.contacts .mail::before { content: url(img/mail.svg); }
+.contacts .linkedin::before { content: url(img/linkedin.svg); }
+.contacts .telegram::before { content: url(img/telegram.svg); }
+.contacts .site::before { content: url(img/site.svg); }
+.viber { margin-left: 7pt; font-size: 7.5pt; color: var(--side-muted); }
+
+/* ---------- Headings ---------- */
+h2 { display: flex; align-items: center; height: 21pt; padding-bottom: 6pt; border-bottom: .75pt solid #cfddf0; font-size: 12pt; text-transform: uppercase; color: var(--ink); }
+h2::before { width: 18.6pt; line-height: 0; }
+aside h2, h2.aside { font-size: 11pt; border-color: #3f86d0; color: #fff; }
+.objective h2::before, h2.objective::before { content: url(img/objective.svg); }
+.skills h2::before, h2.skills::before { content: url(img/skills.svg); }
+.languages h2::before, h2.languages::before { content: url(img/languages.svg); }
+.summary h2::before, h2.summary::before { content: url(img/summary.svg); }
+.experience h2::before, h2.experience::before { content: url(img/experience.svg); }
+.education h2::before, h2.education::before { content: url(img/education.svg); }
+.additional h2::before, h2.additional::before { content: url(img/additional.svg); }
+
+/* ---------- Dark column ---------- */
+aside { left: 0; top: 217pt; width: var(--side); padding: 0 19pt; color: var(--side-text); }
+aside section + section { margin-top: 20.5pt; }
+aside b { color: #fff; }
+aside section > p { margin-top: 5.5pt; line-height: 13.25pt; }
+aside h2 + p { margin-top: 6pt; }
+.summary > p + p { margin-top: 11pt; }
+.skill { margin-top: 8.3pt; }
+h2 + .skill, h2 + .lang { margin-top: 7pt; }
+.skill h4 { margin-bottom: 1.2pt; font: 600 8pt/10.6pt Mono; color: var(--side-blue); }
+.lang { display: flex; justify-content: space-between; margin-top: 3pt; }
+
+/* ---------- White column ---------- */
+main { left: var(--side); top: 217pt; width: 410.7pt; padding: 0 32pt 0 28pt; }
+main section + section { margin-top: 22.5pt; }
+main b, h3 { color: var(--ink); }
+article { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: start; margin-top: 17.4pt; }
+article > :not(h4, time, .qr) { grid-column: 1 / -1; }
+h2 + article { margin-top: 9pt; }
+h3 { font-size: 10pt; line-height: 13.3pt; }
+article h4 { margin-top: 1.5pt; font-size: 9pt; line-height: 12pt; color: var(--blue); }
+time { margin-top: 1.5pt; font: 8pt/12pt Mono; color: var(--muted); }
+.meta { padding-top: 1.4pt; font-size: 8.5pt; line-height: 13.2pt; color: var(--muted); }
+article > p:not(.meta) { margin-top: 3pt; }
+main li { margin-top: 2.6pt; padding-left: 11pt; }
+main li::before { content: "•"; float: left; margin-left: -11pt; color: var(--blue); }
+.education h3 { font-size: 9.5pt; line-height: 12.8pt; }
+.with-qr { min-height: 58pt; padding-right: 72pt; }
+.qr { position: absolute; right: 0; top: 1pt; width: 47.25pt; font-size: 6.5pt; line-height: 10pt; text-align: right; color: var(--muted); }
+.qr img { display: block; width: 100%; margin-bottom: 1.5pt; }
+main ol { counter-reset: n; }
+main ol li { margin-top: 13.5pt; padding-left: 18.6pt; }
+main ol li:first-child { margin-top: 6pt; }
+main ol li::before { margin-left: -18.6pt; counter-increment: n; content: counter(n, decimal-leading-zero); font: 600 8pt/13.1pt Mono; }
+
+/* Smaller gaps, only when they save a nearly empty last page */
+.tight main ol li:not(:first-child) { margin-top: 7pt; }
+.tight main section + section { margin-top: 17pt; }
+.tight h2 ~ article:not(h2 + article) { margin-top: 13pt; }

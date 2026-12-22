@@ -1,4 +1,5 @@
 User-agent: *
+Disallow: /resume-editor/
 Allow: /
 Sitemap: https://shapoval.pro/sitemap.xml
 Host: https://shapoval.pro

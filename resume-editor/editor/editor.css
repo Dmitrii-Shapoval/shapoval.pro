@@ -1,0 +1,37 @@
+/* Editor controls: on the screen only */
+body.edit { min-height: 100vh; padding: 76px 0 40px; background: #0a1220; }
+.edit .sheet { box-shadow: 0 10px 40px #0009; }
+.edit [contenteditable] { border-radius: 2px; outline: none; cursor: text; }
+.edit [contenteditable]:hover { box-shadow: 0 0 0 2px #1e90ff40; }
+.edit [contenteditable]:focus { box-shadow: 0 0 0 2px #1e90ff; }
+.edit .unit:not(:focus) { outline: 1px dashed #1e90ffa0; outline-offset: 5px; }
+.edit [contenteditable]:empty::before { opacity: .55; }
+.edit [contenteditable]:empty::after { content: attr(data-hint); opacity: .55; }
+body:not(.edit) :is(h3, h4, p, li, .skill, .lang, time):not(:has(img)):empty, body:not(.edit) .contacts li:has(a:first-child:empty) { display: none; }
+
+#bar { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 18px; background: #0f1b2f; border-bottom: 1px solid #22385a; }
+#bar, #tools, dialog { font: 14px/1.4 Inter, sans-serif; color: #e7eefb; }
+#state { flex: 1; color: #9fb3d1; }
+button { padding: 7px 14px; border: 1px solid #2b4570; border-radius: 8px; background: #16263f; color: inherit; font: inherit; cursor: pointer; }
+button:hover { background: #1e3556; }
+button.main { border-color: #1e90ff; background: #0b63ce; }
+button.main:hover { background: #1a75e4; }
+.looks { display: flex; padding: 3px; border: 1px solid #2b4570; border-radius: 9px; }
+.looks button { padding: 3px 12px; border: 0; border-radius: 6px; background: none; color: #9fb3d1; }
+.looks button[aria-pressed=true] { background: #2b4570; color: #fff; }
+#tools { position: absolute; z-index: 2; display: grid; gap: 4px; width: 142px; }
+#tools b { padding: 0 2px 2px; font-size: 12px; font-weight: 400; color: #9fb3d1; }
+#tools button { padding: 4px 9px; border-radius: 6px; font-size: 13px; text-align: left; }
+[hidden] { display: none !important; }
+
+/* The old look lies in the place of the new one, which keeps its size: the page breaks are measured on it */
+#old { position: absolute; top: 76px; left: 50%; width: 612pt; margin-left: -306pt; border: 0; visibility: hidden; }
+.old #old { visibility: visible; }
+.old #paper { visibility: hidden; }
+
+dialog { position: fixed; inset: 0; width: min(960px, 94vw); height: 94vh; margin: auto; padding: 14px; border: 1px solid #22385a; border-radius: 12px; background: #0f1b2f; }
+dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+dialog::backdrop { background: #000a; }
+dialog iframe { flex: 1; border: 0; border-radius: 6px; background: #333; }
+dialog form { display: flex; align-items: center; gap: 10px; }
+dialog p { flex: 1; white-space: pre-line; }

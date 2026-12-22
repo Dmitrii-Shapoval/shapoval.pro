@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Редактор резюме</title>
+  <link rel="icon" href="editor/img/icon.svg">
+  <link rel="stylesheet" href="editor/resume.css">
+  <link rel="stylesheet" href="editor/editor.css">
+  <script type="module" src="editor/editor.js"></script>
+</head>
+<body>
+  <div id="bar" lang="ru" hidden>
+    <button data-do="job">＋ Место работы</button>
+    <span id="state"></span>
+    <span class="looks" title="Текст один, вид разный"><button data-do="fresh" aria-pressed="true">Новая</button><button data-do="classic">Старая</button></span>
+    <button data-do="undo" title="Ctrl+Z">Отменить</button>
+    <button data-do="redo" title="Ctrl+Shift+Z">Вернуть</button>
+    <button data-do="pdf" class="main">Сделать PDF</button>
+  </div>
+
+  <div id="paper">
+    <div id="sheets"></div>
+    <div id="text"></div>
+    <div id="feet"></div>
+  </div>
+
+  <iframe id="old" title="Старая версия"></iframe>
+
+  <div id="tools" lang="ru" hidden>
+    <b></b>
+    <button data-do="bold" title="Ctrl+B">Жирный</button>
+    <button data-do="add"></button>
+    <button data-do="up">↑ Выше</button>
+    <button data-do="down">↓ Ниже</button>
+    <button data-do="page"></button>
+    <button data-do="remove">✕ Удалить</button>
+  </div>
+
+  <dialog lang="ru">
+    <iframe title="PDF"></iframe>
+    <form method="dialog">
+      <span class="looks"><button type="button" data-do="fresh">Новая</button><button type="button" data-do="classic">Старая</button></span>
+      <p></p>
+      <button autofocus>Закрыть</button>
+    </form>
+  </dialog>
+</body>
+</html>

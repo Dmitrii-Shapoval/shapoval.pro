@@ -15,6 +15,7 @@ on the "floor", metallic gradient type, and Font Awesome glyphs on tiles with Ma
 | `viewer.js` | PDF viewer UI on top of pdf.js |
 | `vendor/pdfjs/` | Mozilla pdf.js 4.10.38 (legacy build, Apache-2.0), loaded only when the resume is opened |
 | `cv.pdf`, `cv-classic.pdf` | The resume in two designs with the same text: modern (shown by default) and classic |
+| `resume-editor/` | Local editor that makes both PDFs from one text. The site doesn't link to it |
 | `dmitrii-shapoval.vcf` | Contact card behind the "Save contact" button |
 | `images/` | Avatar. The new site uses the optimized `avatar-320/640/832.webp` copies; the JPEGs stay for `og:image` and the 2020 version |
 | `legacy/` | Original 2020 version, available at `/legacy/` (marked `noindex`) |
@@ -63,4 +64,8 @@ GitHub Pages maps `/cv` to `cv.html`; a plain local server needs `/cv.html` inst
 
 ## Updating the resume
 
-Replace `cv.pdf` and `cv-classic.pdf` together (keep the file names) and update `<lastmod>` in `sitemap.xml`.
+1. Open the `resume-editor/` folder and double-click the file for your system: `resume-linux.sh` (the first time: right click, "Run as a Program"), `resume-mac.command` or `resume-windows.cmd`. In a terminal: `node resume-editor/start.mjs`.
+2. Edit the text and press "Сделать PDF" (make the PDFs). It replaces `cv.pdf` and `cv-classic.pdf` and updates `<lastmod>` in `sitemap.xml`.
+3. Commit and push. GitHub Pages publishes `master`.
+
+It needs Node 18+ and Chrome, no packages. More in [resume-editor/README.md](resume-editor/README.md) (in Russian).
