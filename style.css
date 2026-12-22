@@ -857,7 +857,9 @@ h1, h2, h3, p { margin: 0; }
     height: 13px;
     transition: transform .7s var(--ease-out);
 }
-a.version__item:hover { color: var(--text); background: var(--accent-soft); }
+button.version__item { border: 0; background: none; cursor: pointer; }
+a.version__item:hover,
+button.version__item:not(.is-current):hover { color: var(--text); background: var(--accent-soft); }
 a.version__item:hover .icon { transform: rotate(-360deg); }
 
 /* ---------- Toast ---------- */
@@ -869,6 +871,7 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
     display: inline-flex;
     align-items: center;
     gap: 10px;
+    width: max-content;
     max-width: calc(100vw - 32px);
     padding: 10px 12px 10px 16px;
     border: 1px solid var(--border-strong);
@@ -956,6 +959,7 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
 .stage { animation: fade-in 1.6s ease both .2s; }
 :root[data-intro="play"] .stage { animation-delay: 1.1s; }
 @keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
 
 /* ---------- Photo lightbox ---------- */
 .lightbox {
@@ -976,7 +980,7 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
     backdrop-filter: blur(10px);
 }
 .lightbox[open]::backdrop { animation: fade-in .4s ease; }
-.lightbox.is-closing::backdrop { animation: fade-in .3s ease reverse forwards; }
+.lightbox.is-closing::backdrop { animation: fade-out .3s ease forwards; }
 .lightbox__frame { display: grid; place-items: center; }
 .lightbox__img {
     display: block;
@@ -1000,6 +1004,10 @@ a.version__item:hover .icon { transform: rotate(-360deg); }
 .lightbox__close { transition: opacity .25s ease, border-color var(--dur) ease, color var(--dur) ease; }
 
 html:has(dialog[open]) { overflow: hidden; }
+/* Nothing moves behind an open dialog: the browser would re-blur the moving background on every frame */
+html:has(dialog[open]) :is(.stage__halo, .stage__fan, .stage__grid, .greeting__prompt),
+html:has(dialog[open]) .sky::after,
+html:has(dialog[open]) .portrait__ring::before { animation-play-state: paused; }
 
 /* ==========================================================================
    Resume viewer (viewer.js) — shared by the dialog and the /cv page
@@ -1015,6 +1023,7 @@ html:has(dialog[open]) { overflow: hidden; }
     height: 100%;
     min-height: 0;
     background: var(--bg-2);
+    contain: layout; /* position: fixed inside is relative to the viewer */
 }
 
 .cv__toolbar {
@@ -1026,8 +1035,6 @@ html:has(dialog[open]) { overflow: hidden; }
     padding: 10px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-strong);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
 }
 
 /* Loading bar — the 2020 viewer had one too */
@@ -1042,7 +1049,7 @@ html:has(dialog[open]) { overflow: hidden; }
     transform-origin: 0 50%;
     transition: transform .3s ease, opacity .4s ease .2s;
 }
-.cv.is-ready .cv__progress { opacity: 0; }
+.cv.is-ready:not(.is-loading) .cv__progress { opacity: 0; }
 
 .cv__group {
     display: flex;
@@ -1060,6 +1067,10 @@ html:has(dialog[open]) { overflow: hidden; }
     font-size: 14px;
 }
 .cv__title .icon { width: 16px; height: 16px; color: var(--accent); }
+
+/* Modern | Classic: the footer's version switch, inside the toolbar */
+.cv__looks { padding: 3px; margin-right: 6px; }
+.cv .toast { bottom: 76px; padding: 10px 16px; }
 
 .cv__pages {
     font-family: var(--font-mono);
@@ -1143,6 +1154,8 @@ html:has(dialog[open]) { overflow: hidden; }
     min-width: 100%;
     padding: 16px;
 }
+/* Fades out on top of the other design */
+.cv__pages-wrap.is-leaving { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; }
 
 .cv__page {
     position: relative;
@@ -1151,8 +1164,9 @@ html:has(dialog[open]) { overflow: hidden; }
     overflow: hidden;
     /* The stage is dark in both themes (it follows the document), so one shadow fits */
     box-shadow: 0 26px 70px -24px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .06);
-    animation: page-in .6s var(--ease-out) both;
+    visibility: hidden; /* until it is drawn */
 }
+.cv.is-ready .cv__page { visibility: visible; animation: page-in .6s var(--ease-out) both; }
 @keyframes page-in {
     from { opacity: 0; transform: scale(.97); }
 }
@@ -1271,7 +1285,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .cv-dialog[open] { animation: dialog-in .45s var(--ease-out); }
 .cv-dialog[open]::backdrop { animation: fade-in .35s ease; }
 .cv-dialog.is-closing { animation: dialog-out .25s ease forwards; }
-.cv-dialog.is-closing::backdrop { animation: fade-in .25s ease reverse forwards; }
+.cv-dialog.is-closing::backdrop { animation: fade-out .25s ease forwards; }
 
 @keyframes dialog-in {
     from { opacity: 0; transform: translate3d(0, 24px, 0) scale(.98); }
@@ -1284,7 +1298,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .cv:fullscreen { width: 100%; height: 100%; }
 
 /* ---------- /cv page ---------- */
-.cv-page-body { height: 100vh; height: 100dvh; overflow: hidden; }
+.cv-page-body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 .cv-page-header {
     display: flex;
     align-items: center;
@@ -1338,6 +1352,22 @@ html:has(dialog[open]) { overflow: hidden; }
     :root[data-theme="dark"],
     :root:not([data-theme]) { --fan: rgba(41, 122, 207, .42); }
     .stage__floor { opacity: .6; }
+}
+
+/* No room for the design switch in the toolbar: it floats over the pages. */
+@media (max-width: 1023px) {
+    .cv__looks {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        z-index: 4;
+        margin: 0;
+        background: var(--surface-strong);
+        box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .7);
+        transform: translateX(-50%);
+    }
+    .cv__looks .version__item { height: 38px; padding: 0 18px; }
+    .cv__stage { padding-bottom: 54px; } /* the last lines can be scrolled out from under it */
 }
 
 @media (min-width: 480px) {
@@ -1398,7 +1428,7 @@ html:has(dialog[open]) { overflow: hidden; }
     *::after {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important;
+        transition: none !important;
         scroll-behavior: auto !important;
     }
 }

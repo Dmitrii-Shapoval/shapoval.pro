@@ -14,7 +14,7 @@ on the "floor", metallic gradient type, and Font Awesome glyphs on tiles with Ma
 | `cv.html` | Full-page resume viewer, served at `/cv` |
 | `viewer.js` | PDF viewer UI on top of pdf.js |
 | `vendor/pdfjs/` | Mozilla pdf.js 4.10.38 (legacy build, Apache-2.0), loaded only when the resume is opened |
-| `cv.pdf` | The resume itself |
+| `cv.pdf`, `cv-classic.pdf` | The resume in two designs with the same text: modern (shown by default) and classic |
 | `dmitrii-shapoval.vcf` | Contact card behind the "Save contact" button |
 | `images/` | Avatar. The new site uses the optimized `avatar-320/640/832.webp` copies; the JPEGs stay for `og:image` and the 2020 version |
 | `legacy/` | Original 2020 version, available at `/legacy/` (marked `noindex`) |
@@ -40,9 +40,10 @@ on the "floor", metallic gradient type, and Font Awesome glyphs on tiles with Ma
 - Loading bar, page navigation, zoom (buttons, Ctrl/⌘ + wheel, pinch, keys `+` `−` `0`) and fit-to-width.
 - Selectable text, so the browser's own Ctrl/⌘ + F search works, and clickable links.
 - Print, fullscreen and download.
+- Design switch "Modern | Classic": keeps the page, the place and the zoom; everything in the viewer works with the design on the screen. `cv-classic.pdf` is fetched on the first press. `/cv#classic` opens the classic design at once.
 - Falls back to the browser's PDF viewer if pdf.js can't load.
 
-**Version switch:** `/` ⇄ `/legacy/` and `/cv` ⇄ `/legacy/cv`. The `/cv` page has a Back button.
+**Version switch:** `/` ⇄ `/legacy/` and `/cv` ⇄ `/legacy/cv`. The 2020 version shows `cv-classic.pdf`. The `/cv` page has a Back button.
 
 ## Icons
 
@@ -62,4 +63,4 @@ GitHub Pages maps `/cv` to `cv.html`; a plain local server needs `/cv.html` inst
 
 ## Updating the resume
 
-Replace `cv.pdf` (keep the file name) and update `<lastmod>` in `sitemap.xml`.
+Replace `cv.pdf` and `cv-classic.pdf` together (keep the file names) and update `<lastmod>` in `sitemap.xml`.

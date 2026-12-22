@@ -12,8 +12,8 @@
     <meta property="og:type" content="article">
     <meta property="og:title" content="Dmitrii Shapoval">
     <meta property="og:description" content="Dmitrii Shapoval - software developer, web developer, JavaScript developer.   | Resume | Contacts | Business card site | Photo | Social networks">
-    <meta property="og:url" content="shapoval.pro">
-    <meta property="og:image" content="images/DmitriiShapoval-avatar2x(360x456).jpg">
+    <meta property="og:url" content="https://shapoval.pro/">
+    <meta property="og:image" content="https://shapoval.pro/images/DmitriiShapoval-avatar.jpg">
     <meta property="og:site_name" content="shapoval.pro ➤ business card site">
     <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="favicons/favicon-32x32.png">
@@ -29,6 +29,7 @@
             try { t = localStorage.getItem('theme'); } catch (e) {}
             if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
             d.dataset.theme = t;
+            if (t === 'light') document.querySelector('meta[name="theme-color"]').content = '#eef3fa';
             try {
                 if (!sessionStorage.getItem('intro') && location.hash !== '#resume' &&
                     !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -136,7 +137,7 @@
     <div class="hero__content">
         <p class="greeting reveal" style="--i:1">
             <span class="greeting__prompt" aria-hidden="true">&gt;_</span>
-            <span>Hello! Welcome to my business card site.</span>
+            <span>Hello! Welcome to my business card&nbsp;site.</span>
         </p>
         <h1 class="title reveal" id="name" style="--i:2">Dmitrii Shapoval</h1>
         <h2 class="subtitle reveal" style="--i:3">Frontend Developer</h2>

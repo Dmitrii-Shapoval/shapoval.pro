@@ -11,8 +11,8 @@
     <meta property="og:type" content="article">
     <meta property="og:title" content="Dmitrii Shapoval | CV">
     <meta property="og:description" content="Dmitrii Shapoval - software developer, web developer, JavaScript developer.   | Resume | Contacts | Business card site | Photo | Social networks">
-    <meta property="og:url" content="shapoval.pro/cv">
-    <meta property="og:image" content="images/DmitriiShapoval-avatar2x(360x456).jpg">
+    <meta property="og:url" content="https://shapoval.pro/cv">
+    <meta property="og:image" content="https://shapoval.pro/images/DmitriiShapoval-avatar.jpg">
     <meta property="og:site_name" content="shapoval.pro ➤ business card site">
     <meta name="google" content="notranslate">
     <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png">
@@ -26,6 +26,7 @@
             try { var t = localStorage.getItem('theme'); } catch (e) {}
             if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
             document.documentElement.dataset.theme = t;
+            if (t === 'light') document.querySelector('meta[name="theme-color"]').content = '#eef3fa';
         })();
     </script>
     <link rel="stylesheet" href="style.css">
@@ -75,10 +76,14 @@
 
     initTheme();
     initBackLinks();
-    createViewer(document.querySelector('[data-cv-mount]'), {
-        url: 'cv.pdf',
-        fileName: 'Dmitrii_Shapoval_CV.pdf',
-    }).focus();
+    // /cv#classic shows the classic design, and the address follows the switch.
+    const look = () => (location.hash === '#classic' ? 'classic' : 'modern');
+    const viewer = createViewer(document.querySelector('[data-cv-mount]'), {
+        look: look(),
+        onLook: (hash) => history.replaceState(null, '', location.pathname + location.search + hash),
+    });
+    viewer.focus();
+    addEventListener('hashchange', () => viewer.show(look()));
 </script>
 </body>
 </html>

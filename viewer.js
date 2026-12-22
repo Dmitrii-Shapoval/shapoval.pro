@@ -13,7 +13,7 @@
  * Features: loading bar, crisp HiDPI rendering, selectable text layer (so the
  * browser's own Ctrl/⌘+F search works), clickable PDF links, zoom (buttons,
  * Ctrl/⌘ + wheel, pinch, keys + − 0), fit-to-width, page navigation, print,
- * fullscreen, download.
+ * fullscreen, download, a switch between the two designs of the resume.
  */
 
 const PDFJS_URL = new URL('./vendor/pdfjs/pdf.min.mjs', import.meta.url).href;
@@ -25,6 +25,8 @@ const ZOOM_STEP = 1.2;
 /** Fit-width never upscales the page beyond this, so it stays readable on wide screens. */
 const MAX_FIT_WIDTH = 920;
 const PAGE_GUTTER = 32;
+/** Largest page canvas, 4096 × 4096: beyond it iOS shows a blank page, and each page takes over 64 MB. */
+const MAX_CANVAS_PIXELS = 4096 * 4096;
 /** Print resolution: 2.5 × 72 dpi ≈ 180 dpi. */
 const PRINT_SCALE = 2.5;
 
@@ -41,10 +43,15 @@ function injectSprite() {
 /**
  * Mount a viewer into `root`.
  * @param {HTMLElement} root
- * @param {{ url: string, fileName?: string, onClose?: () => void, openPageHref?: string }} options
+ * @param {{ look?: 'modern' | 'classic', onLook?: (hash: string) => void, onClose?: () => void, openPageHref?: string }} options
  */
-export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPageHref } = {}) {
+export function createViewer(root, { look: firstLook = 'modern', onLook, onClose, openPageHref } = {}) {
   injectSprite();
+  /** One resume in two designs. A PDF is fetched when its design is shown for the first time. */
+  const looks = {
+    modern: { url: 'cv.pdf', fileName: 'Dmitrii_Shapoval_CV.pdf', hash: '', pages: [] },
+    classic: { url: 'cv-classic.pdf', fileName: 'Dmitrii_Shapoval_CV_classic.pdf', hash: '#classic', pages: [] },
+  };
   const canFullscreen = Boolean(document.fullscreenEnabled && root.requestFullscreen);
 
   root.classList.add('cv');
@@ -52,6 +59,10 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     <div class="cv__toolbar" role="toolbar" aria-label="Resume viewer controls">
       <div class="cv__group">
         <span class="cv__title">${icon('resume')}<span>Resume</span></span>
+        <span class="version cv__looks" role="group" aria-label="Resume design">
+          <button class="version__item" type="button" data-action="look" data-look="modern" title="Modern design">Modern</button>
+          <button class="version__item" type="button" data-action="look" data-look="classic" title="The same resume in the classic design">Classic</button>
+        </span>
         <button class="cv__btn cv__btn--page" type="button" data-action="prev" aria-label="Previous page" title="Previous page">${icon('prev')}</button>
         <span class="cv__pages" aria-live="polite"><span data-page>–</span> / <span data-total>–</span></span>
         <button class="cv__btn cv__btn--page" type="button" data-action="next" aria-label="Next page" title="Next page">${icon('next')}</button>
@@ -64,20 +75,19 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
       <div class="cv__group">
         <button class="cv__btn cv__btn--wide" type="button" data-action="print" aria-label="Print" title="Print">${icon('print')}</button>
         ${canFullscreen ? `<button class="cv__btn cv__btn--wide" type="button" data-action="fullscreen" aria-label="Fullscreen" title="Fullscreen">${icon('fullscreen')}</button>` : ''}
-        ${openPageHref ? `<a class="cv__btn cv__btn--page" href="${openPageHref}" target="_blank" rel="noopener" aria-label="Open in a new tab" title="Open in a new tab">${icon('external')}</a>` : ''}
-        <a class="cv__btn cv__btn--accent" href="${url}" download="${fileName}" aria-label="Download PDF" title="Download PDF">${icon('download')}<span class="cv__btn-label">Download</span></a>
+        ${openPageHref ? `<a class="cv__btn cv__btn--page" href="${openPageHref}" data-open-page target="_blank" rel="noopener" aria-label="Open in a new tab" title="Open in a new tab">${icon('external')}</a>` : ''}
+        <a class="cv__btn cv__btn--accent" href="${looks[firstLook].url}" download="${looks[firstLook].fileName}" data-download aria-label="Download PDF" title="Download PDF">${icon('download')}<span class="cv__btn-label">Download</span></a>
         ${onClose ? `<button class="cv__btn" type="button" data-action="close" aria-label="Close" title="Close (Esc)">${icon('close')}<span class="cv__btn-label">Close</span></button>` : ''}
       </div>
       <span class="cv__progress" aria-hidden="true"></span>
     </div>
     <div class="cv__stage" tabindex="0" aria-label="Resume pages">
       <div class="cv__status" data-status><span class="spinner" aria-hidden="true"></span><span>Loading resume…</span></div>
-      <div class="cv__pages-wrap" data-pages></div>
-    </div>`;
+    </div>
+    <div class="toast" role="status" data-note></div>`;
 
   const $ = (sel) => root.querySelector(sel);
   const stage = $('.cv__stage');
-  const pagesWrap = $('[data-pages]');
   const statusEl = $('[data-status]');
   const zoomLabel = $('[data-zoom]');
   const pageLabel = $('[data-page]');
@@ -85,9 +95,13 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
   const prevBtn = $('[data-action="prev"]');
   const nextBtn = $('[data-action="next"]');
   const fullscreenBtn = $('[data-action="fullscreen"]');
+  const downloadLink = $('[data-download]');
+  const openPageLink = $('[data-open-page]');
+  const note = $('[data-note]');
 
-  /** @type {{ pdfjs: any, doc: any, pages: Array<{ page: any, base: any, el: HTMLElement, canvas: HTMLCanvasElement, text: HTMLElement, task: any }>, zoom: number, fit: boolean, current: number, renderTimer: number, destroyed: boolean }} */
-  const state = { pdfjs: null, doc: null, pages: [], zoom: 1, fit: true, current: 1, renderTimer: 0, destroyed: false, themed: false };
+  /** `look` is on the screen, `wanted` is chosen in the switch: they differ while a design loads.
+   * @type {{ pdfjs: any, look: any, wanted: any, pages: Array<{ page: any, base: any, el: HTMLElement, canvas: HTMLCanvasElement, text: HTMLElement, task: any, drawn: Promise<void> }>, zoom: number, fit: boolean, current: number, renderTimer: number }} */
+  const state = { pdfjs: null, look: null, wanted: null, pages: [], zoom: 1, fit: true, current: 1, renderTimer: 0 };
 
   // ---------- Toolbar ----------
   root.addEventListener('click', (e) => {
@@ -99,9 +113,15 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     else if (action === 'fit') fitWidth();
     else if (action === 'prev') goToPage(state.current - 1);
     else if (action === 'next') goToPage(state.current + 1);
+    else if (action === 'look') show(btn.dataset.look);
     else if (action === 'print') print();
     else if (action === 'fullscreen') toggleFullscreen();
     else if (action === 'close') onClose?.();
+  });
+
+  // A mouse press on the toolbar leaves the focus on the pages, so the keys go on scrolling them.
+  $('.cv__toolbar').addEventListener('mousedown', (e) => {
+    if (!e.target.closest('[data-action="close"]')) e.preventDefault();
   });
 
   // Keyboard: + / − / 0 while focus is inside the viewer.
@@ -112,11 +132,17 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     else if (e.key === '0') { e.preventDefault(); fitWidth(); }
   });
 
+  // Ctrl/⌘ + P prints the resume, not the page around it.
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyP' && stage.clientWidth && state.pages.length) { e.preventDefault(); print(); }
+  });
+
   // Ctrl/⌘ + wheel (and trackpad pinch, which browsers report as ctrl+wheel).
   stage.addEventListener('wheel', (e) => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    setZoom(state.zoom * Math.exp(-e.deltaY * 0.01), { x: e.clientX, y: e.clientY });
+    // One wheel notch is about 100: without the limits it would zoom 2.7 times at once.
+    setZoom(state.zoom * Math.min(ZOOM_STEP, Math.max(1 / ZOOM_STEP, Math.exp(-e.deltaY * 0.01))), { x: e.clientX, y: e.clientY });
   }, { passive: false });
 
   // Two-finger pinch on touch screens.
@@ -135,8 +161,8 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
   stage.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; }, { passive: true });
 
   // Keep "fit to width" mode in sync with the container size.
-  const resizeObserver = new ResizeObserver(() => { if (state.fit && state.pages.length) fitWidth(); });
-  resizeObserver.observe(stage);
+  // Not while the dialog is closed (width 0): the pages would be redrawn tiny and look blurry on the next open.
+  new ResizeObserver(() => { if (state.fit && state.pages.length && stage.clientWidth) fitWidth(); }).observe(stage);
 
   // Current page = the last page whose top has passed 40% of the visible area.
   let scrollFrame = 0;
@@ -188,7 +214,7 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     const prev = state.zoom;
     const rect = stage.getBoundingClientRect();
     const ax = anchor ? anchor.x - rect.left : stage.clientWidth / 2;
-    const ay = anchor ? anchor.y - rect.top : stage.clientHeight / 2;
+    const ay = anchor ? anchor.y - rect.top : 0; // the top line stays when a phone is turned
     const contentX = (stage.scrollLeft + ax) / prev;
     const contentY = (stage.scrollTop + ay) / prev;
 
@@ -199,6 +225,7 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     // Keep the point under the cursor / fingers in place.
     stage.scrollLeft = contentX * zoom - ax;
     stage.scrollTop = contentY * zoom - ay;
+    updateCurrentPage();
 
     clearTimeout(state.renderTimer);
     state.renderTimer = setTimeout(renderAll, 160);
@@ -213,17 +240,29 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
   // ---------- Rendering ----------
   async function renderAll() {
     await Promise.all(state.pages.map(renderPage));
+    // Then the other design, if it is loaded: switching stays instant.
+    await Promise.all(Object.values(looks).flatMap((look) => look.pages.map(renderPage)));
   }
 
-  async function renderPage(p) {
-    if (state.destroyed) return;
-    p.task?.cancel();
+  /** Resolves when the page is drawn at the latest zoom. */
+  function renderPage(p) {
     const viewport = p.page.getViewport({ scale: state.zoom });
-    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const maxPixels = MAX_CANVAS_PIXELS / Object.values(looks).filter((look) => look.pages.length).length; // two designs take no more memory than one
+    const ratio = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(maxPixels / (viewport.width * viewport.height)));
+    const width = Math.floor(viewport.width * ratio);
+    if (width !== p.width) { // else already drawn, or being drawn, at this size
+      p.width = width;
+      p.task?.cancel();
+      p.drawn = drawPage(p, viewport, ratio);
+    }
+    return p.drawn;
+  }
+
+  async function drawPage(p, viewport, ratio) {
     // Render into an off-screen canvas, then swap — avoids a blank flash while re-rendering.
     const canvas = document.createElement('canvas');
     canvas.className = 'cv__canvas';
-    canvas.width = Math.floor(viewport.width * ratio);
+    canvas.width = p.width;
     canvas.height = Math.floor(viewport.height * ratio);
     p.task = p.page.render({
       canvasContext: canvas.getContext('2d', { alpha: false }),
@@ -233,12 +272,12 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     try {
       await p.task.promise;
     } catch (err) {
-      if (err?.name === 'RenderingCancelledException') return;
+      if (err?.name === 'RenderingCancelledException') return p.drawn; // the drawing that replaced this one
       throw err;
     }
     p.canvas.replaceWith(canvas);
+    p.canvas.width = 0; // frees its memory now, not at the next garbage collection
     p.canvas = canvas;
-    if (p === state.pages[0] && !state.themed) adoptDocumentColors(canvas);
     await renderText(p, viewport);
   }
 
@@ -247,7 +286,7 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
    * middle, bottom) and use those colours for the stage gradient. Light pages
    * (a future white resume) keep the default dark-blue backdrop.
    */
-  function adoptDocumentColors(canvas) {
+  function documentColors(canvas) {
     try {
       const ctx = canvas.getContext('2d');
       const pick = (fy) => {
@@ -255,15 +294,11 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
         return { r, g, b, lum: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 };
       };
       const top = pick(0.01), mid = pick(0.55), bottom = pick(0.985);
-      if (Math.max(top.lum, mid.lum, bottom.lum) > 0.45) return;
+      if (Math.max(top.lum, mid.lum, bottom.lum) > 0.45) return [];
       // Slightly darker than the page itself, so the document stays the brightest thing on screen.
       const css = (c, k = 0.82) => `rgb(${Math.round(c.r * k)} ${Math.round(c.g * k)} ${Math.round(c.b * k)})`;
-      root.style.setProperty('--cv-top', css(top));
-      root.style.setProperty('--cv-mid', css(mid));
-      root.style.setProperty('--cv-bottom', css(bottom));
-      root.style.setProperty('--cv-glow', `rgb(${bottom.r} ${bottom.g} ${bottom.b} / .5)`);
-      state.themed = true;
-    } catch { /* keep the default backdrop */ }
+      return [css(top), css(mid), css(bottom), `rgb(${bottom.r} ${bottom.g} ${bottom.b} / .5)`];
+    } catch { return []; /* keep the default backdrop */ }
   }
 
   async function renderText(p, viewport) {
@@ -287,13 +322,16 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     const layer = document.createElement('div');
     layer.className = 'cv__links';
     for (const a of annotations) {
-      if (a.subtype !== 'Link' || !a.url) continue;
+      const url = a.url || a.unsafeUrl; // for pdf.js viber:// is "unsafe"
+      if (a.subtype !== 'Link' || !url) continue;
       const [x1, y1, x2, y2] = p.base.convertToViewportRectangle(a.rect);
       const link = document.createElement('a');
-      link.href = a.url;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.title = a.url;
+      link.href = url;
+      if (url.startsWith('http')) { // tel: and mailto: open their app, not an empty tab
+        link.target = '_blank';
+        link.rel = 'noopener';
+      }
+      link.title = url;
       link.style.left = `${(Math.min(x1, x2) / p.base.width) * 100}%`;
       link.style.top = `${(Math.min(y1, y2) / p.base.height) * 100}%`;
       link.style.width = `${(Math.abs(x2 - x1) / p.base.width) * 100}%`;
@@ -336,7 +374,7 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
       console.warn('[cv] print failed, opening the PDF instead:', err);
       sheet.remove();
       printing = false;
-      window.open(url, '_blank', 'noopener');
+      window.open(state.look.url, '_blank', 'noopener');
     }
   }
 
@@ -345,62 +383,128 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
     if (document.fullscreenElement) document.exitFullscreen();
     else root.requestFullscreen().catch(() => {});
   }
-  const onFullscreenChange = () => {
+  document.addEventListener('fullscreenchange', () => {
     if (!fullscreenBtn) return;
     const active = document.fullscreenElement === root;
     fullscreenBtn.innerHTML = icon(active ? 'fullscreen-exit' : 'fullscreen');
     fullscreenBtn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen');
     fullscreenBtn.title = active ? 'Exit fullscreen' : 'Fullscreen';
-  };
-  document.addEventListener('fullscreenchange', onFullscreenChange);
+  });
 
   // ---------- Loading ----------
-  async function load() {
-    try {
-      const pdfjs = await import(PDFJS_URL);
-      pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL;
-      state.pdfjs = pdfjs;
-      root.style.setProperty('--progress', '0.15');
-      const task = pdfjs.getDocument({ url, isEvalSupported: false, verbosity: 0 });
-      task.onProgress = ({ loaded, total }) => {
-        if (total) root.style.setProperty('--progress', String(0.15 + 0.85 * Math.min(1, loaded / total)));
-      };
-      state.doc = await task.promise;
-      root.style.setProperty('--progress', '1');
-      if (state.destroyed) return;
+  async function load(look) {
+    root.style.setProperty('--progress', '0');
+    const pdfjs = await import(PDFJS_URL);
+    pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL;
+    state.pdfjs = pdfjs;
+    root.style.setProperty('--progress', '0.15');
+    const task = pdfjs.getDocument({ url: look.url, isEvalSupported: false, verbosity: 0 });
+    task.onProgress = ({ loaded, total }) => {
+      if (total) root.style.setProperty('--progress', String(0.15 + 0.85 * Math.min(1, loaded / total)));
+    };
+    look.doc = await task.promise;
+    root.style.setProperty('--progress', '1');
 
-      totalLabel.textContent = state.doc.numPages;
-      for (let n = 1; n <= state.doc.numPages; n++) {
-        const page = await state.doc.getPage(n);
-        const el = document.createElement('div');
-        el.className = 'cv__page';
-        el.dataset.pageNumber = String(n);
-        el.setAttribute('role', 'img');
-        el.setAttribute('aria-label', `Resume, page ${n} of ${state.doc.numPages}`);
-        const canvas = document.createElement('canvas');
-        canvas.className = 'cv__canvas';
-        const text = document.createElement('div');
-        el.append(canvas, text);
-        pagesWrap.append(el);
-        const p = { page, base: page.getViewport({ scale: 1 }), el, canvas, text, task: null };
-        state.pages.push(p);
-        renderLinks(p).catch(() => {});
-      }
-      statusEl.hidden = true;
-      state.zoom = fitScale();
-      fitWidth();
-      updateCurrentPage();
-      await renderAll();
-      root.classList.add('is-ready');
-    } catch (err) {
-      console.warn('[cv] pdf.js unavailable, using native viewer:', err);
-      fallback();
+    const pages = [];
+    look.wrap = document.createElement('div');
+    look.wrap.className = 'cv__pages-wrap';
+    for (let n = 1; n <= look.doc.numPages; n++) {
+      const page = await look.doc.getPage(n);
+      const el = document.createElement('div');
+      el.className = 'cv__page';
+      el.dataset.pageNumber = String(n);
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', `Resume, page ${n} of ${look.doc.numPages}`);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'cv__canvas';
+      const text = document.createElement('div');
+      el.append(canvas, text);
+      look.wrap.append(el);
+      const p = { page, base: page.getViewport({ scale: 1 }), el, canvas, text, task: null };
+      pages.push(p);
+      renderLinks(p).catch(() => {});
     }
+    look.pages = pages;
+  }
+
+  /** Show a design. The one on the screen stays until the new one is completely drawn. */
+  async function show(name) {
+    const look = looks[name];
+    if (look === state.wanted) return;
+    state.wanted = look;
+    root.querySelectorAll('[data-look]').forEach((btn) => {
+      btn.classList.toggle('is-current', btn.dataset.look === name);
+      btn.setAttribute('aria-pressed', String(btn.dataset.look === name));
+    });
+    if (root.classList.contains('is-fallback')) { fallback(); return; }
+    root.classList.add('is-loading');
+    try {
+      look.loading = look.loading || load(look);
+      await look.loading;
+      if (look !== state.wanted) return;
+      if (!state.look) putPages(look);
+      await Promise.all(look.pages.map(renderPage));
+    } catch (err) {
+      look.loading = null; // the next press tries again
+      look.pages = [];
+      if (look !== state.wanted) return;
+      const other = name === 'modern' ? 'classic' : 'modern';
+      if (looks[other].loading) {
+        note.textContent = `The ${name} design didn’t load`;
+        note.classList.add('is-visible');
+        setTimeout(() => note.classList.remove('is-visible'), 4200);
+        show(other);
+      } else {
+        console.warn('[cv] pdf.js unavailable, using native viewer:', err);
+        fallback();
+      }
+      return;
+    }
+    if (look !== state.wanted) return;
+    if (look !== state.look) putPages(look);
+    look.colors = look.colors || documentColors(look.pages[0].canvas);
+    ['top', 'mid', 'bottom', 'glow'].forEach((part, i) => root.style.setProperty(`--cv-${part}`, look.colors[i] || ''));
+    statusEl.hidden = true;
+    root.classList.remove('is-loading');
+    root.classList.add('is-ready'); // shows the pages, all drawn
+    onLook?.(look.hash);
+  }
+
+  /** Put a design in place of the current one: same page, same place, same zoom. */
+  function putPages(look) {
+    const prev = state.look;
+    setLook(look);
+    look.wrap.classList.remove('is-leaving');
+    stage.append(look.wrap);
+    totalLabel.textContent = String(look.pages.length);
+    if (prev) {
+      if (prev.wrap.contains(document.activeElement)) stage.focus({ preventScroll: true });
+      prev.wrap.classList.add('is-leaving');
+      look.wrap.getAnimations({ subtree: true }).forEach((a) => a.finish()); // no "page-in", no fade left over
+      const instant = !root.classList.contains('is-ready') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      prev.wrap.animate({ opacity: [1, 0] }, instant ? 0 : 250).finished.then(() => { if (prev !== state.look) prev.wrap.remove(); });
+    }
+    look.pages.forEach(sizePage);
+    if (!stage.clientWidth) return; // the dialog is closed
+    if (!prev || (state.fit && fitScale() !== state.zoom)) fitWidth();
+    else updateCurrentPage();
+  }
+
+  /** From now on the links and the print work with this design. */
+  function setLook(look) {
+    state.look = look;
+    state.pages = look.pages;
+    downloadLink.href = look.url;
+    downloadLink.download = look.fileName;
+    if (openPageLink) openPageLink.href = openPageHref + look.hash;
   }
 
   /** Native browser PDF viewer as a safety net. */
   function fallback() {
-    if (state.destroyed) return;
+    const { url, fileName, hash } = state.wanted;
+    setLook(state.wanted);
+    onLook?.(hash);
+    root.classList.remove('is-loading');
     root.classList.add('is-fallback', 'is-ready');
     root.querySelectorAll('[data-zoom-group], .cv__btn--page[data-action], [data-action="print"]').forEach((el) => { el.hidden = true; });
     stage.innerHTML = `
@@ -408,20 +512,12 @@ export function createViewer(root, { url, fileName = 'cv.pdf', onClose, openPage
       <p class="cv__fallback-note">Can't see the document? <a href="${url}" download="${fileName}">Download the PDF</a>.</p>`;
   }
 
-  load();
+  show(firstLook);
 
   return {
+    show,
     focus: () => stage.focus({ preventScroll: true }),
     refit: () => { if (state.fit) fitWidth(); },
     exitFullscreen: () => { if (document.fullscreenElement === root) document.exitFullscreen(); },
-    destroy() {
-      state.destroyed = true;
-      clearTimeout(state.renderTimer);
-      resizeObserver.disconnect();
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-      state.pages.forEach((p) => p.task?.cancel());
-      state.doc?.destroy();
-      root.innerHTML = '';
-    },
   };
 }
